@@ -1,0 +1,9 @@
+.vercel
+.env
+node_modules/
+*.apk
+*.rar
+diag_arq.html
+diag_er.html
+inspect_apk.ps1
+inspect_classes.ps1

@@ -1,0 +1,364 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "SENTIR - APIs de Backend para Equipo Móvil (SOA)",
+    "version": "1.2.0",
+    "description": "Especificación oficial de los 4 Servicios de Backend desarrollados por el equipo de SOA para el ecosistema SENTIR (Tópicos - Equipo 1: Equipo de Emergencias en Terreno)."
+  },
+  "servers": [
+    {
+      "url": "https://sentir-soa.vercel.app",
+      "description": "Servidor en Producción (Vercel Cloud)"
+    },
+    {
+      "url": "http://localhost:3000",
+      "description": "Servidor Local de Desarrollo"
+    }
+  ],
+  "tags": [
+    {
+      "name": "1. SolicitudService (Entidad)",
+      "description": "Gestión, listado, creación, priorización y eliminación de solicitudes de asistencia."
+    },
+    {
+      "name": "2. AfectadosService (Entidad)",
+      "description": "Consulta y actualización del triaje médico de personas afectadas en terreno."
+    },
+    {
+      "name": "3. AtencionEmergenciaService (Tarea / Proceso)",
+      "description": "Orquestación de estados operativos, arribo al sitio y cierre con cálculo de tiempo de respuesta."
+    },
+    {
+      "name": "4. GeoRutasService (Utilidad / Google Maps)",
+      "description": "Capas geográficas de zonas de riesgo, puntos de atención médica y cálculo de rutas Google Maps."
+    }
+  ],
+  "paths": {
+    "/api/v1/solicitudes": {
+      "get": {
+        "tags": ["1. SolicitudService (Entidad)"],
+        "summary": "Listar emergencias con resumen de prioridades",
+        "description": "Alimenta la Pantalla 1 (Listado y Badges de Prioridad). Permite filtrar por estado y prioridad.",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["PENDIENTE", "EN_PROCESO", "ATENDIDA"] },
+            "description": "Filtrar por estado operativo"
+          },
+          {
+            "name": "prioridad",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["CRITICA", "ALTA", "MEDIA"] },
+            "description": "Filtrar por nivel de prioridad"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Listado de solicitudes y contadores de prioridad",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true,
+                  "fuenteDatos": "Supabase PostgreSQL (Vercel Cloud)",
+                  "total": 4,
+                  "resumenPrioridades": { "critica": 2, "alta": 1, "media": 1 },
+                  "data": [
+                    {
+                      "id": "SOL-104",
+                      "tipo": "Rescate",
+                      "tipoEmergencia": "Rescate",
+                      "subtipo": "Atrapado en Estructura",
+                      "descripcion": "Extracción de escombros y atención por colapso de pared interna.",
+                      "direccion": "Calle 45 # 12-88",
+                      "sector": "Sector Norte",
+                      "coordenadas": { "latitud": 4.6097, "longitud": -74.0817 },
+                      "personas": 3,
+                      "cantidadPersonas": 3,
+                      "estado": "PENDIENTE",
+                      "prioridad": "CRITICA"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["1. SolicitudService (Entidad)"],
+        "summary": "Registrar una nueva solicitud de emergencia",
+        "description": "Crea una nueva solicitud en base de datos y calcula prioridad inicial si no se especifica.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tipoEmergencia", "direccion", "latitud", "longitud"],
+                "properties": {
+                  "id": { "type": "string", "example": "SOL-106" },
+                  "tipoEmergencia": { "type": "string", "example": "Rescate" },
+                  "subtipo": { "type": "string", "example": "Deslizamiento" },
+                  "descripcion": { "type": "string", "example": "Vivienda afectada por caída de talud." },
+                  "direccion": { "type": "string", "example": "Calle 12 # 8-20" },
+                  "sector": { "type": "string", "example": "Sector Norte" },
+                  "latitud": { "type": "number", "example": 4.611 },
+                  "longitud": { "type": "number", "example": -74.083 },
+                  "cantidadPersonas": { "type": "integer", "example": 2 },
+                  "prioridad": { "type": "string", "enum": ["CRITICA", "ALTA", "MEDIA"], "example": "CRITICA" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Solicitud creada exitosamente" },
+          "400": { "description": "Datos inválidos o faltantes" }
+        }
+      }
+    },
+    "/api/v1/solicitudes/resumen-prioridades": {
+      "get": {
+        "tags": ["1. SolicitudService (Entidad)"],
+        "summary": "Obtener contadores numéricos de prioridad",
+        "description": "Devuelve el resumen rápido de solicitudes Críticas, Altas y Medias.",
+        "responses": {
+          "200": { "description": "Resumen numérico de prioridades" }
+        }
+      }
+    },
+    "/api/v1/solicitudes/{id}": {
+      "get": {
+        "tags": ["1. SolicitudService (Entidad)"],
+        "summary": "Obtener detalle completo de una solicitud",
+        "description": "Alimenta la Pantalla 3 (Detalle Completo de Solicitud).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "SOL-104" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Detalle completo de la solicitud" },
+          "404": { "description": "Solicitud no encontrada" }
+        }
+      },
+      "delete": {
+        "tags": ["1. SolicitudService (Entidad)"],
+        "summary": "Eliminar una solicitud por ID",
+        "description": "Elimina una solicitud de prueba o duplicada del sistema.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "SOL-106" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Solicitud eliminada exitosamente" },
+          "404": { "description": "Solicitud no encontrada" }
+        }
+      }
+    },
+    "/api/v1/solicitudes/{id}/prioridad": {
+      "patch": {
+        "tags": ["1. SolicitudService (Entidad)"],
+        "summary": "Reclasificar la prioridad de una solicitud",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "SOL-104" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["prioridad"],
+                "properties": {
+                  "prioridad": { "type": "string", "enum": ["CRITICA", "ALTA", "MEDIA"] }
+                }
+              },
+              "example": { "prioridad": "CRITICA" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Prioridad actualizada exitosamente" },
+          "400": { "description": "Prioridad inválida" },
+          "404": { "description": "Solicitud no encontrada" }
+        }
+      }
+    },
+    "/api/v1/solicitudes/{id}/afectados": {
+      "get": {
+        "tags": ["2. AfectadosService (Entidad)"],
+        "summary": "Consultar personas afectadas de una solicitud",
+        "description": "Alimenta la lista de selección de personas en la Pantalla 5.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "SOL-104" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Lista de personas afectadas" }
+        }
+      }
+    },
+    "/api/v1/afectados/{id}/estado": {
+      "put": {
+        "tags": ["2. AfectadosService (Entidad)"],
+        "summary": "Actualizar estado de triaje y observación de una persona",
+        "description": "Ejecutado por el botón 'Guardar Estado de Persona' en la Pantalla 5.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "PER-104-1" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["estado"],
+                "properties": {
+                  "estado": { "type": "string", "enum": ["Herida", "Estable", "Evacuada", "Atendida"] },
+                  "observacionTecnica": { "type": "string" }
+                }
+              },
+              "example": {
+                "estado": "Herida",
+                "observacionTecnica": "Paciente estable. Presenta laceración leve en brazo derecho. Se inmoviliza."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Estado actualizado y confirmado" },
+          "400": { "description": "Estado inválido" },
+          "404": { "description": "Persona no encontrada" }
+        }
+      }
+    },
+    "/api/v1/solicitudes/{id}/estado": {
+      "patch": {
+        "tags": ["3. AtencionEmergenciaService (Tarea / Proceso)"],
+        "summary": "Actualizar estado operativo de la solicitud (ej. Arribo al sitio)",
+        "description": "Permite marcar la transición a EN_PROCESO cuando la unidad arriba al lugar (Pantalla 4).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "SOL-104" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["estado"],
+                "properties": {
+                  "estado": { "type": "string", "enum": ["PENDIENTE", "EN_PROCESO", "ATENDIDA"] }
+                }
+              },
+              "example": { "estado": "EN_PROCESO" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Estado operativo actualizado" },
+          "400": { "description": "Estado inválido" },
+          "404": { "description": "Solicitud no encontrada" }
+        }
+      }
+    },
+    "/api/v1/solicitudes/{id}/cierre": {
+      "post": {
+        "tags": ["3. AtencionEmergenciaService (Tarea / Proceso)"],
+        "summary": "Finalizar atención y calcular tiempo total de respuesta",
+        "description": "Alimenta la Pantalla 6 (Resumen de Cierre e Historial). Cambia estado a ATENDIDA y consolida personas.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "SOL-104" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Resumen final del cierre de la emergencia" },
+          "404": { "description": "Solicitud no encontrada" }
+        }
+      }
+    },
+    "/api/v1/geo/zonas-riesgo": {
+      "get": {
+        "tags": ["4. GeoRutasService (Utilidad / Google Maps)"],
+        "summary": "Obtener polígonos de zonas delimitadas de riesgo",
+        "description": "Alimenta la Pantalla 2 (Mapa Operativo) para dibujar polígonos de inundación/colapso en Google Maps.",
+        "responses": {
+          "200": { "description": "Lista de zonas de riesgo con coordenadas perimetrales" }
+        }
+      }
+    },
+    "/api/v1/geo/puntos-atencion": {
+      "get": {
+        "tags": ["4. GeoRutasService (Utilidad / Google Maps)"],
+        "summary": "Obtener marcadores de puestos médicos y albergues",
+        "description": "Muestra puestos médicos cercanos en la Pantalla 2.",
+        "responses": {
+          "200": { "description": "Lista de puntos de atención" }
+        }
+      }
+    },
+    "/api/v1/geo/ruta-google-maps/{idSolicitud}": {
+      "get": {
+        "tags": ["4. GeoRutasService (Utilidad / Google Maps)"],
+        "summary": "Obtener ruta, navegación y polilínea de Google Maps",
+        "description": "Alimenta la Pantalla 4 (Ruta y Navegación GPS) con distancia, tiempo, pasos y puntos para Polyline en Google Maps.",
+        "parameters": [
+          {
+            "name": "idSolicitud",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "SOL-104" }
+          },
+          {
+            "name": "origenLat",
+            "in": "query",
+            "schema": { "type": "number", "example": 4.605 },
+            "description": "Latitud actual de la unidad de rescate"
+          },
+          {
+            "name": "origenLng",
+            "in": "query",
+            "schema": { "type": "number", "example": -74.086 },
+            "description": "Longitud actual de la unidad de rescate"
+          }
+        ],
+        "responses": {
+          "200": { "description": "Datos completos de ruta compatibles con Google Maps" },
+          "404": { "description": "Solicitud no encontrada" }
+        }
+      }
+    }
+  }
+}
