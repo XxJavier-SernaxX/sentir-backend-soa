@@ -73,10 +73,22 @@ Alimenta la **Pantalla 5 (Registro y Triaje de Afectados)**.
 
 | Método | Endpoint | Descripción |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/solicitudes/{id}/afectados` | Lista las personas asociadas a una solicitud (ej. `SOL-104`). |
-| `PUT` | `/api/v1/afectados/{id}/estado` | Actualiza el estado médico (`Herida`, `Estable`, `Evacuada`, `Atendida`) y la observación técnica de una persona (ej. `PER-104-1`). |
+| `GET` | `/api/v1/solicitudes/{id}/afectados` | Lista las personas asociadas a una solicitud (ej. `SOL-023`). |
+| `POST` | `/api/v1/solicitudes/{id}/afectados` | Registra una nueva persona afectada en una solicitud (genera el ID automáticamente). |
+| `PUT` | `/api/v1/afectados/{id}/estado` | Actualiza el estado médico (`Herida`, `Estable`, `Evacuada`, `Atendida`) y la observación técnica de una persona (ej. `PER-023-1`). |
 
-**Ejemplo de petición `PUT /api/v1/afectados/PER-104-1/estado`:**
+**Ejemplo de petición `POST /api/v1/solicitudes/SOL-023/afectados`:**
+```json
+{
+  "alias": "Persona #4",
+  "genero": "Femenino",
+  "edadAprox": 31,
+  "estado": "Herida",
+  "observacionTecnica": "Paciente valorada en el lugar."
+}
+```
+
+**Ejemplo de petición `PUT /api/v1/afectados/PER-023-1/estado`:**
 ```json
 {
   "estado": "Atendida",

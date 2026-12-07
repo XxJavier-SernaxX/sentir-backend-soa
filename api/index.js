@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const swaggerUi = require('swagger-ui-express');
 const { createClient } = require('@supabase/supabase-js');
+const { randomUUID } = require('crypto');
 
 const app = express();
 app.use(cors());
@@ -453,6 +454,88 @@ app.get('/api/v1/solicitudes/:id/afectados', async (req, res) => {
 
     const resLista = lista.map(mapearPersona);
     res.json({ ok: true, total: resLista.length, data: resLista });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/v1/solicitudes/:id/afectados', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { alias, nombre, genero, edadAprox, estado, observacionTecnica, observacion } = req.body || {};
+    const aliasInput = typeof alias === 'string' ? alias : (typeof nombre === 'string' ? nombre : '');
+    const aliasFinal = aliasInput.trim();
+    const generoFinal = typeof genero === 'string' ? genero.trim() : genero;
+    const estadoFinal = estado ?? 'Herida';
+    const notaInput = observacionTecnica !== undefined ? observacionTecnica : observacion;
+
+    if (!aliasFinal || aliasFinal.length > 100) {
+      return res.status(400).json({ ok: false, mensaje: 'alias es obligatorio y debe tener máximo 100 caracteres' });
+    }
+    if (genero !== undefined && genero !== null && (typeof generoFinal !== 'string' || generoFinal.length > 50)) {
+      return res.status(400).json({ ok: false, mensaje: 'genero debe ser texto de máximo 50 caracteres' });
+    }
+    if (edadAprox !== undefined && edadAprox !== null &&
+        (!Number.isInteger(edadAprox) || edadAprox < 0 || edadAprox > 150)) {
+      return res.status(400).json({ ok: false, mensaje: 'edadAprox debe ser un entero entre 0 y 150' });
+    }
+    if (!['Herida', 'Estable', 'Evacuada', 'Atendida'].includes(estadoFinal)) {
+      return res.status(400).json({ ok: false, mensaje: 'estado inválido. Valores permitidos: Herida, Estable, Evacuada, Atendida' });
+    }
+    if (notaInput !== undefined && notaInput !== null && typeof notaInput !== 'string') {
+      return res.status(400).json({ ok: false, mensaje: 'observacionTecnica debe ser texto' });
+    }
+
+    const nuevoAfectado = {
+      id: `PER-${randomUUID().slice(0, 8).toUpperCase()}`,
+      solicitud_id: id.toUpperCase(),
+      alias: aliasFinal,
+      genero: generoFinal || null,
+      edad_aprox: edadAprox ?? null,
+      estado: estadoFinal,
+      observacion_tecnica: typeof notaInput === 'string' ? (notaInput.trim() || null) : null,
+      actualizado_en: new Date().toISOString()
+    };
+
+    if (supabase) {
+      try {
+        const { data: solicitud, error: solicitudError } = await supabase
+          .from('solicitudes')
+          .select('id')
+          .ilike('id', id)
+          .maybeSingle();
+        if (solicitudError) throw solicitudError;
+        if (!solicitud) {
+          return res.status(404).json({ ok: false, mensaje: `Solicitud ${id} no encontrada` });
+        }
+        nuevoAfectado.solicitud_id = solicitud.id;
+        const { data, error } = await supabase
+          .from('personas_afectadas')
+          .insert([nuevoAfectado])
+          .select()
+          .single();
+        if (error) throw error;
+        return res.status(201).json({
+          ok: true,
+          mensaje: 'Afectado registrado exitosamente en Supabase',
+          data: mapearPersona(data)
+        });
+      } catch (dbErr) {
+        if (!isConnectionError(dbErr)) throw dbErr;
+      }
+    }
+
+    const localSol = solicitudesFallback.find(s => s.id.toUpperCase() === id.toUpperCase());
+    if (!localSol) {
+      return res.status(404).json({ ok: false, mensaje: `Solicitud ${id} no encontrada` });
+    }
+    nuevoAfectado.solicitud_id = localSol.id;
+    personasFallback.push(nuevoAfectado);
+    return res.status(201).json({
+      ok: true,
+      mensaje: 'Afectado registrado exitosamente (respaldo local)',
+      data: mapearPersona(nuevoAfectado)
+    });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

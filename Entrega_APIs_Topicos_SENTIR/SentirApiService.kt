@@ -57,6 +57,12 @@ interface SentirApiService {
         @Path("id") idSolicitud: String
     ): Response<AfectadosListResponse>
 
+    @POST("solicitudes/{id}/afectados")
+    suspend fun crearAfectado(
+        @Path("id") idSolicitud: String,
+        @Body body: CrearAfectadoRequest
+    ): Response<PersonaUpdateResponse>
+
     @PUT("afectados/{id}/estado")
     suspend fun actualizarEstadoPersona(
         @Path("id") idPersona: String,
@@ -191,6 +197,14 @@ data class PersonaAfectadaDto(
 data class ActualizarEstadoPersonaRequest(
     val estado: String, // "Herida", "Estable", "Evacuada", "Atendida"
     val observacionTecnica: String
+)
+
+data class CrearAfectadoRequest(
+    val alias: String,
+    val genero: String? = null,
+    val edadAprox: Int? = null,
+    val estado: String = "Herida", // "Herida", "Estable", "Evacuada", "Atendida"
+    val observacionTecnica: String? = null
 )
 
 data class CierreResponse(

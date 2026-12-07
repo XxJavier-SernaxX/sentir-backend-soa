@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "SENTIR - APIs de Backend para Equipo Móvil (SOA)",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "Especificación oficial de los 4 Servicios de Backend desarrollados por el equipo de SOA para el ecosistema SENTIR (Tópicos - Equipo 1: Equipo de Emergencias en Terreno)."
   },
   "servers": [
@@ -22,7 +22,7 @@
     },
     {
       "name": "2. AfectadosService (Entidad)",
-      "description": "Consulta y actualización del triaje médico de personas afectadas en terreno."
+      "description": "Consulta, registro (POST) y actualización del triaje médico de personas afectadas en terreno."
     },
     {
       "name": "3. AtencionEmergenciaService (Tarea / Proceso)",
@@ -54,35 +54,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Listado de solicitudes y contadores de prioridad",
-            "content": {
-              "application/json": {
-                "example": {
-                  "ok": true,
-                  "fuenteDatos": "Supabase PostgreSQL (Vercel Cloud)",
-                  "total": 4,
-                  "resumenPrioridades": { "critica": 2, "alta": 1, "media": 1 },
-                  "data": [
-                    {
-                      "id": "SOL-104",
-                      "tipo": "Rescate",
-                      "tipoEmergencia": "Rescate",
-                      "subtipo": "Atrapado en Estructura",
-                      "descripcion": "Extracción de escombros y atención por colapso de pared interna.",
-                      "direccion": "Calle 45 # 12-88",
-                      "sector": "Sector Norte",
-                      "coordenadas": { "latitud": 4.6097, "longitud": -74.0817 },
-                      "personas": 3,
-                      "cantidadPersonas": 3,
-                      "estado": "PENDIENTE",
-                      "prioridad": "CRITICA"
-                    }
-                  ]
-                }
-              }
-            }
-          }
+          "200": { "description": "Listado de solicitudes y contadores de prioridad" }
         }
       },
       "post": {
@@ -97,14 +69,14 @@
                 "type": "object",
                 "required": ["tipoEmergencia", "direccion", "latitud", "longitud"],
                 "properties": {
-                  "id": { "type": "string", "example": "SOL-106" },
+                  "id": { "type": "string", "example": "SOL-026" },
                   "tipoEmergencia": { "type": "string", "example": "Rescate" },
                   "subtipo": { "type": "string", "example": "Deslizamiento" },
                   "descripcion": { "type": "string", "example": "Vivienda afectada por caída de talud." },
                   "direccion": { "type": "string", "example": "Calle 12 # 8-20" },
                   "sector": { "type": "string", "example": "Sector Norte" },
-                  "latitud": { "type": "number", "example": 4.611 },
-                  "longitud": { "type": "number", "example": -74.083 },
+                  "latitud": { "type": "number", "example": 8.2439 },
+                  "longitud": { "type": "number", "example": -73.3627 },
                   "cantidadPersonas": { "type": "integer", "example": 2 },
                   "prioridad": { "type": "string", "enum": ["CRITICA", "ALTA", "MEDIA"], "example": "CRITICA" }
                 }
@@ -138,7 +110,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "example": "SOL-104" }
+            "schema": { "type": "string", "example": "SOL-023" }
           }
         ],
         "responses": {
@@ -155,7 +127,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "example": "SOL-106" }
+            "schema": { "type": "string", "example": "SOL-026" }
           }
         ],
         "responses": {
@@ -173,7 +145,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "example": "SOL-104" }
+            "schema": { "type": "string", "example": "SOL-023" }
           }
         ],
         "requestBody": {
@@ -208,11 +180,54 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "example": "SOL-104" }
+            "schema": { "type": "string", "example": "SOL-023" }
           }
         ],
         "responses": {
           "200": { "description": "Lista de personas afectadas" }
+        }
+      },
+      "post": {
+        "tags": ["2. AfectadosService (Entidad)"],
+        "summary": "Registrar una nueva persona afectada en una solicitud",
+        "description": "Crea el registro en Supabase y genera automáticamente el ID del afectado (ej. PER-XXXXXXXX). Si no se indica estado, se asigna Herida.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "example": "SOL-023" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["alias"],
+                "properties": {
+                  "alias": { "type": "string", "maxLength": 100, "example": "Persona #4" },
+                  "genero": { "type": "string", "maxLength": 50, "nullable": true, "example": "Femenino" },
+                  "edadAprox": { "type": "integer", "minimum": 0, "maximum": 150, "nullable": true, "example": 31 },
+                  "estado": { "type": "string", "enum": ["Herida", "Estable", "Evacuada", "Atendida"], "default": "Herida" },
+                  "observacionTecnica": { "type": "string", "nullable": true, "example": "Paciente valorada en el lugar." }
+                }
+              },
+              "example": {
+                "alias": "Persona #4",
+                "genero": "Femenino",
+                "edadAprox": 31,
+                "estado": "Herida",
+                "observacionTecnica": "Paciente valorada en el lugar."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Afectado creado exitosamente" },
+          "400": { "description": "Datos inválidos" },
+          "404": { "description": "Solicitud no encontrada" }
         }
       }
     },
@@ -226,7 +241,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "example": "PER-104-1" }
+            "schema": { "type": "string", "example": "PER-023-1" }
           }
         ],
         "requestBody": {
@@ -242,7 +257,7 @@
                 }
               },
               "example": {
-                "estado": "Herida",
+                "estado": "Atendida",
                 "observacionTecnica": "Paciente estable. Presenta laceración leve en brazo derecho. Se inmoviliza."
               }
             }
@@ -265,7 +280,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "example": "SOL-104" }
+            "schema": { "type": "string", "example": "SOL-023" }
           }
         ],
         "requestBody": {
@@ -300,7 +315,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "example": "SOL-104" }
+            "schema": { "type": "string", "example": "SOL-023" }
           }
         ],
         "responses": {
@@ -339,18 +354,18 @@
             "name": "idSolicitud",
             "in": "path",
             "required": true,
-            "schema": { "type": "string", "example": "SOL-104" }
+            "schema": { "type": "string", "example": "SOL-023" }
           },
           {
             "name": "origenLat",
             "in": "query",
-            "schema": { "type": "number", "example": 4.605 },
+            "schema": { "type": "number", "example": 8.24 },
             "description": "Latitud actual de la unidad de rescate"
           },
           {
             "name": "origenLng",
             "in": "query",
-            "schema": { "type": "number", "example": -74.086 },
+            "schema": { "type": "number", "example": -73.36 },
             "description": "Longitud actual de la unidad de rescate"
           }
         ],
