@@ -72,6 +72,50 @@ CREATE POLICY "Lectura pública de zonas" ON public.zonas_riesgo FOR SELECT USIN
 CREATE POLICY "Lectura pública de puntos" ON public.puntos_atencion FOR SELECT USING (true);
 
 -- =========================================================================
+-- TRIGGER: ACTUALIZAR cantidad_personas AL REGISTRAR / ELIMINAR PERSONAS
+-- =========================================================================
+CREATE OR REPLACE FUNCTION public.actualizar_cantidad_personas()
+RETURNS TRIGGER AS $$
+DECLARE
+    target_solicitud_id VARCHAR(50);
+BEGIN
+    IF (TG_OP = 'DELETE') THEN
+        target_solicitud_id := OLD.solicitud_id;
+    ELSE
+        target_solicitud_id := NEW.solicitud_id;
+    END IF;
+
+    IF (TG_OP = 'UPDATE' AND OLD.solicitud_id IS DISTINCT FROM NEW.solicitud_id) THEN
+        UPDATE public.solicitudes
+        SET cantidad_personas = (
+            SELECT COUNT(*) FROM public.personas_afectadas WHERE solicitud_id = OLD.solicitud_id
+        ),
+        actualizado_en = NOW()
+        WHERE id = OLD.solicitud_id;
+    END IF;
+
+    UPDATE public.solicitudes
+    SET cantidad_personas = (
+        SELECT COUNT(*) FROM public.personas_afectadas WHERE solicitud_id = target_solicitud_id
+    ),
+    actualizado_en = NOW()
+    WHERE id = target_solicitud_id;
+
+    IF (TG_OP = 'DELETE') THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_actualizar_cantidad_personas ON public.personas_afectadas;
+
+CREATE TRIGGER trg_actualizar_cantidad_personas
+AFTER INSERT OR UPDATE OR DELETE ON public.personas_afectadas
+FOR EACH ROW
+EXECUTE FUNCTION public.actualizar_cantidad_personas();
+
+-- =========================================================================
 -- DATOS INICIALES (SEED DATA - EXACTOS DE LA APK Y MOCKUPS)
 -- =========================================================================
 

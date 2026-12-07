@@ -515,9 +515,23 @@ app.post('/api/v1/solicitudes/:id/afectados', async (req, res) => {
           .select()
           .single();
         if (error) throw error;
+
+        // Sincronizar cantidad_personas usando COUNT(*) (idempotente junto con el trigger de PostgreSQL)
+        const { count } = await supabase
+          .from('personas_afectadas')
+          .select('*', { count: 'exact', head: true })
+          .eq('solicitud_id', solicitud.id);
+        if (typeof count === 'number') {
+          await supabase
+            .from('solicitudes')
+            .update({ cantidad_personas: count, actualizado_en: new Date().toISOString() })
+            .eq('id', solicitud.id);
+        }
+
         return res.status(201).json({
           ok: true,
           mensaje: 'Afectado registrado exitosamente en Supabase',
+          cantidadPersonasActualizada: count ?? null,
           data: mapearPersona(data)
         });
       } catch (dbErr) {
@@ -531,9 +545,11 @@ app.post('/api/v1/solicitudes/:id/afectados', async (req, res) => {
     }
     nuevoAfectado.solicitud_id = localSol.id;
     personasFallback.push(nuevoAfectado);
+    localSol.cantidad_personas = personasFallback.filter(p => p.solicitud_id === localSol.id).length;
     return res.status(201).json({
       ok: true,
       mensaje: 'Afectado registrado exitosamente (respaldo local)',
+      cantidadPersonasActualizada: localSol.cantidad_personas,
       data: mapearPersona(nuevoAfectado)
     });
   } catch (err) {
